@@ -10,7 +10,9 @@ describe("isPriceLockActive", () => {
     expect(isPriceLockActive(null, now)).toBe(false);
   });
   it("is on 24 days after dispatch", () => {
-    expect(isPriceLockActive(new Date(now.getTime() - 24 * DAY), now)).toBe(true);
+    expect(isPriceLockActive(new Date(now.getTime() - 24 * DAY), now)).toBe(
+      true,
+    );
   });
   it("is off 25 days and 1 hour after dispatch", () => {
     const dispatched = new Date(now.getTime() - 25 * DAY - 60 * 60 * 1000);
@@ -43,5 +45,29 @@ describe("computeTotals", () => {
     );
     expect(t.vat).toBe("2.00");
     expect(t.total).toBe("16.99");
+  });
+
+  it("formats a whole pound total to two decimal places", () => {
+    const t = computeTotals(
+      [{ productId: 1, quantity: 1, unitPrice: "10.01" }],
+      db.products,
+      "4.99",
+    );
+
+    expect(t.total).toBe("15.00");
+  });
+
+  it("calculates inclusive VAT for mixed-rate products", () => {
+    const t = computeTotals(
+      [
+        { productId: 1, quantity: 1, unitPrice: "109.00" },
+        { productId: 3, quantity: 2, unitPrice: "12.00" },
+      ],
+      db.products,
+      "4.99",
+    );
+
+    expect(t.vat).toBe("4.00");
+    expect(t.total).toBe("137.99");
   });
 });
