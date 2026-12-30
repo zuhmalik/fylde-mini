@@ -27,6 +27,7 @@ app.use("/orders/*", async (c, next) => {
   c.set("userId", userId);
   await next();
 });
+
 app.use("/orders", async (c, next) => {
   const userId = c.req.header("x-user-id");
   if (!userId || !db.users.some((u) => u.id === userId)) {
@@ -92,10 +93,14 @@ app.post("/orders", async (c) => {
 app.get("/orders/:id", (c) => {
   const id = Number(c.req.param("id"));
   const order = db.orders.find((o) => o.id === id);
-  if (!order) return c.json({ error: "Not found" }, 404);
+
+  // Same 404 for a missing order and someone else's, so we don't reveal it exists
+  if (!order || order.userId !== c.get("userId")) {
+    return c.json({ error: "Not found" }, 404);
+  }
+
   return c.json({ data: order });
 });
-
 // Payment provider webhook
 // Providers retry webhooks (timeouts, network errors), so the same event can
 // arrive more than once.

@@ -44,4 +44,35 @@ describe("API", () => {
     );
     expect(res.status).toBe(400);
   });
+
+it("only lets a customer see their own order", async () => {
+  // Bob places an order
+  const created = await post(
+    "/orders",
+    { lines: [{ productId: 1, quantity: 1 }] },
+    { "x-user-id": "u_bob" },
+  );
+
+  expect(created.status).toBe(201);
+
+  const { data } = (await created.json()) as {
+    data: { id: number };
+  };
+
+  // Alice must not be able to see Bob's order
+  const other = await app.request(`/orders/${data.id}`, {
+    headers: { "x-user-id": "u_alice" },
+  });
+
+  expect(other.status).toBe(404);
+  // The reply must not contain any of Bob's order
+  expect(await other.json()).toEqual({ error: "Not found" });
+
+  // Bob can still access his own order
+  const own = await app.request(`/orders/${data.id}`, {
+    headers: { "x-user-id": "u_bob" },
+  });
+
+  expect(own.status).toBe(200);
+}); 
 });
