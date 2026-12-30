@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { db, resetDb } from "../src/db";
-import { computeTotals, isPriceLockActive } from "../src/lib/pricing";
+import { computeTotals, isPriceLockActive, lastSinglePenDispatch, } from "../src/lib/pricing";
+import type { Order } from "../src/types";
 
 const DAY = 24 * 60 * 60 * 1000;
 const now = new Date("2027-01-20T10:00:00Z");
@@ -69,5 +70,46 @@ describe("computeTotals", () => {
 
     expect(t.vat).toBe("4.00");
     expect(t.total).toBe("137.99");
+  });
+
+  
+});
+describe("price-lock regression cases", () => {
+  it("ends the price lock at exactly 25 days", () => {
+    const justBefore = new Date(now.getTime() - 25 * DAY + 1);
+    const exactly = new Date(now.getTime() - 25 * DAY);
+
+    expect(isPriceLockActive(justBefore, now)).toBe(true);
+    expect(isPriceLockActive(exactly, now)).toBe(false);
+  });
+
+  it("selects the most recent single-pen dispatch", () => {
+    const older: Order = {
+      id: 1,
+      userId: "u_alice",
+      status: "dispatched",
+      lines: [
+        { productId: 1, quantity: 1, unitPrice: "109.00" },
+      ],
+      subtotal: "109.00",
+      vat: "0.00",
+      delivery: "4.99",
+      total: "113.99",
+      createdAt: new Date("2027-01-01T09:00:00Z"),
+      dispatchedAt: new Date("2027-01-02T09:00:00Z"),
+      paymentId: "payment-1",
+    };
+
+    const newer: Order = {
+      ...older,
+      id: 2,
+      createdAt: new Date("2027-01-09T09:00:00Z"),
+      dispatchedAt: new Date("2027-01-10T09:00:00Z"),
+      paymentId: "payment-2",
+    };
+
+    expect(
+      lastSinglePenDispatch([older, newer], db.products),
+    ).toEqual(newer.dispatchedAt);
   });
 });
