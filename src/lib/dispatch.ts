@@ -19,7 +19,41 @@ export function nextDispatchDate(
   approvedAt: Date,
   closures: string[] = [],
 ): string {
-  void approvedAt;
-  void closures;
-  throw new Error("Not implemented");
+  // Extract the approval date and hour in UK local time
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/London",
+    year: "numeric",
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    hourCycle: "h23",
+  }).formatToParts(approvedAt);
+
+  const year = parts.find((part) => part.type === "year")?.value;
+  const month = parts.find((part) => part.type === "month")?.value;
+  const day = parts.find((part) => part.type === "day")?.value;
+  const hour = parts.find((part) => part.type === "hour")?.value;
+
+  if (!year || !month || !day || hour === undefined) {
+    throw new Error("Unable to determine UK approval date");
+  }
+
+  // Use UTC to advance calendar dates without daylight saving issues
+  const date = new Date(`${year}-${month}-${day}T00:00:00Z`);
+
+  if (Number(hour) >= 12) {
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
+
+  // Skip weekends and pharmacy closure dates
+  while (true) {
+    const dateString = date.toISOString().slice(0, 10);
+    const weekday = date.getUTCDay();
+
+    if (weekday !== 0 && weekday !== 6 && !closures.includes(dateString)) {
+      return dateString;
+    }
+
+    date.setUTCDate(date.getUTCDate() + 1);
+  }
 }
